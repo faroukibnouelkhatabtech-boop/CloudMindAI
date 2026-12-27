@@ -1,0 +1,26 @@
+{
+  "mode": "pilot",
+  "machines": [
+    "machine-1-1",
+    "machine-2-1",
+    "machine-3-2"
+  ],
+  "models": [
+    "isolation_forest",
+    "dense_ae",
+    "lstm_ae"
+  ],
+  "window": 30,
+  "train_fraction": 0.8,
+  "quantile": 0.99,
+  "epochs": 8,
+  "batch_size": 256,
+  "train_stride": 3,
+  "max_train_windows": 6000,
+  "seed": 42,
+  "trees": 100,
+  "threads": 4,
+  "n_features": 38,
+  "scoring": "window_mean_reconstruction_error_or_negative_if_score",
+  "protocol_version": "1.0.0"
+}

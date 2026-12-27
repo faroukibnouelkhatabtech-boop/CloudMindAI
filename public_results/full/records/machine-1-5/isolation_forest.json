@@ -1,0 +1,32 @@
+{
+  "metrics": {
+    "machine": "machine-1-5",
+    "model": "isolation_forest",
+    "threshold": 0.5590975113135485,
+    "calibration_alert_rate": 0.010186757215619695,
+    "fit_points": 18964,
+    "calibration_points": 4741,
+    "train_windows": 6000,
+    "ignored_test_prefix_points": 29,
+    "train_seconds": 0.1285758000003625,
+    "inference_seconds": 0.30321549999916897,
+    "inference_ms_per_window": 0.01280633103852553,
+    "precision": 0.0398406374501992,
+    "recall": 0.3,
+    "f1": 0.07033997655334115,
+    "average_precision": 0.07037493245748395,
+    "roc_auc": 0.8476977562879076,
+    "f1_point_adjusted": 0.07485380116959064,
+    "event_recall": 0.2857142857142857,
+    "mean_detection_delay_steps": 0.5,
+    "false_positive_rate": 0.03066547906858379,
+    "false_positives": 723,
+    "true_positives": 30,
+    "test_anomaly_points": 100,
+    "predicted_anomaly_points": 753,
+    "test_events": 7,
+    "detected_events": 2,
+    "test_points": 23677
+  },
+  "train_loss_by_epoch": []
+}
