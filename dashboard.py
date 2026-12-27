@@ -201,7 +201,9 @@ def live_dashboard():
 
 def replay_dashboard():
     st.info("REJEU SMD — scores enregistrés sur un dataset public anonymisé ; ce n’est pas un monitoring live.")
-    score_dir=PILOT/"scores"
+    full_scores = ROOT / "public_results" / "full" / "scores"
+    score_dir = full_scores if full_scores.is_dir() else PILOT / "scores"
+    st.caption("Benchmark complet - 28 machines" if full_scores.is_dir() else "Rejeu pilote - 3 machines")
     machines=sorted(d.name for d in score_dir.iterdir() if d.is_dir()) if score_dir.is_dir() else []
     if not machines:
         st.error("Résultats pilote absents. Vérifier le dossier reference_results/pilot.")
