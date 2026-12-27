@@ -14,6 +14,10 @@ ROOT = Path(__file__).resolve().parent
 API = os.getenv("CLOUDMIND_API_URL", "http://127.0.0.1:8765").rstrip("/")
 MODE_ENV = os.getenv("CLOUDMIND_MODE", "").lower()
 FORCE_REPLAY = MODE_ENV == "replay" or (MODE_ENV != "live" and (ROOT / "PUBLIC_DEMO").exists())
+IS_CLOUD = bool(os.getenv("CODESPACE_NAME")) and not FORCE_REPLAY
+LIVE_LABEL = "Monitoring cloud (Codespaces)" if IS_CLOUD else "Monitoring local"
+LIVE_SOURCE = "Environnement Linux distant (GitHub Codespaces)" if IS_CLOUD else "Poste surveille"
+
 BENCHMARK_API = os.getenv("CLOUDMIND_BENCHMARK_API_URL", "").rstrip("/")
 PILOT = ROOT / "reference_results" / "pilot"
 PALETTE = {"isolation_forest": "#5e9cf6", "dense_ae": "#38c9b5", "lstm_ae": "#b092f9"}
@@ -51,9 +55,9 @@ with st.sidebar:
         mode = "Rejeu SMD"
         st.info("Démo cloud · données de benchmark")
     else:
-        mode = st.radio("Source de données", ["Monitoring local", "Rejeu SMD"], index=0)
+        mode = st.radio("Source de données", [LIVE_LABEL, "Rejeu SMD"], index=0)
     st.caption("ML/DL · M2 Big Data & Cloud Computing")
-    st.caption("v1.1 · CloudMind AI")
+    st.caption("v1.2 · CloudMind AI")
 
 
 def api_get(path, default=None):
@@ -115,7 +119,7 @@ def resource_plot(df, keys, ylabel):
 def status(s):
     state = s["state"]
     if state == "calibration":
-        st.info(f"Calibration normale : {s['baseline_count']} / {s['baseline_target']} échantillons. Laisse ton PC au repos.")
+        st.info(f"Calibration normale : {s['baseline_count']} / {s['baseline_target']} échantillons. Laisse la machine surveillée au repos.")
         st.progress(min(1, s["baseline_count"]/s["baseline_target"]))
     elif state == "training":
         st.info("Entraînement du modèle live…")
@@ -135,7 +139,7 @@ def status(s):
 def live_dashboard():
     s = api_get("/v1/snapshot?limit=300")
     if s is None:
-        st.warning("API locale indisponible. Lance START_L2.ps1 ou sélectionne Rejeu SMD.")
+        st.warning("API live indisponible. Vérifie le service FastAPI ou sélectionne Rejeu SMD.")
         return
     status(s)
     latest = s["latest"]
@@ -196,18 +200,26 @@ def live_dashboard():
         if ok: st.toast("Nouvelle calibration.")
         else: st.error(msg)
     c.download_button("Exporter les métriques (CSV)",df.to_csv(index=False).encode(),file_name="cloudmind_live.csv",mime="text/csv",key="live_export")
-    st.caption("Données réelles du poste surveillé · fréquence ≈ 1 seconde · historique de session, non persistant.")
+    st.caption(f"Source : {LIVE_SOURCE} · fréquence ≈ 1 seconde · historique de session, non persistant.")
 
 
 def replay_dashboard():
     st.info("REJEU SMD — scores enregistrés sur un dataset public anonymisé ; ce n’est pas un monitoring live.")
     full_scores = ROOT / "public_results" / "full" / "scores"
-    score_dir = full_scores if full_scores.is_dir() else PILOT / "scores"
-    st.caption("Benchmark complet - 28 machines" if full_scores.is_dir() else "Rejeu pilote - 3 machines")
-    machines=sorted(d.name for d in score_dir.iterdir() if d.is_dir()) if score_dir.is_dir() else []
+    score_dir = PILOT / "scores"
+    for candidate in (ROOT / "results" / "full" / "scores",
+                      ROOT / "public_results" / "full" / "scores"):
+        if candidate.is_dir():
+            dirs = [d for d in candidate.iterdir() if d.is_dir()]
+            if len(dirs) == 28 and all((d / f"{m}.npz").is_file()
+                                       for d in dirs for m in MODELS):
+                score_dir = candidate
+                break
+    machines = sorted(d.name for d in score_dir.iterdir() if d.is_dir()) if score_dir.is_dir() else []
     if not machines:
-        st.error("Résultats pilote absents. Vérifier le dossier reference_results/pilot.")
+        st.error("Résultats SMD absents.")
         return
+    st.caption(f"{'Benchmark complet' if len(machines) == 28 else 'Pilote'} · {len(machines)} machines")
     a,b=st.columns(2)
     machine=a.selectbox("Machine SMD",machines)
     model=b.selectbox("Détecteur",list(MODELS),format_func=MODELS.get)
@@ -324,7 +336,7 @@ if page=="Vue d’ensemble":
 elif page=="Historique des alertes":
     st.title("Historique des alertes")
     if mode=="Rejeu SMD" or FORCE_REPLAY:
-        st.info("En rejeu, les anomalies annotées et prédictions sont visibles dans la vue d’ensemble. L’historique live est réservé au poste local.")
+        st.info("En rejeu, les anomalies annotées et prédictions sont visibles dans la vue d’ensemble. L’historique live est disponible en mode monitoring.")
     else:
         alert_history()
 elif page=="Benchmark SMD":
@@ -337,8 +349,8 @@ else:
     c1,c2=st.columns(2)
     with c1:
         with st.container(border=True):
-            st.subheader("Monitoring local")
-            st.markdown("**Poste surveillé** → psutil → fenêtre de 5 mesures → Dense AE live → FastAPI → Streamlit")
+            st.subheader("Monitoring temps réel")
+            st.markdown("**PC Windows/Linux ou environnement Codespaces** → psutil → fenêtre de 5 mesures → Dense AE live → FastAPI → Streamlit")
             st.markdown("Le modèle est calibré sur 90 mesures normales, puis déclenche une alerte lorsque le score dépasse le seuil.")
             st.caption("Le modèle live est distinct des trois modèles SMD.")
     with c2:
@@ -348,4 +360,4 @@ else:
             st.markdown("Les données de test ne participent pas à l’entraînement ni à la calibration du seuil.")
             st.caption("Les variables SMD sont anonymisées. Un score de contribution n’est pas une cause.")
     st.subheader("Modes d’exploitation")
-    st.markdown("- **Local :** collecte réelle du PC, API et dashboard.\n- **Rejeu cloud :** résultats SMD enregistrés ; aucune VM cloud surveillée.\n- **Docker :** démo de rejeu et API de benchmark en lecture seule conteneurisées.")
+    st.markdown("- **Local :** collecte réelle du PC, API et dashboard.\n- **Cloud live (Codespaces) :** métriques de l’environnement Linux distant.\n- **Rejeu cloud public :** résultats SMD enregistrés, sans collecte en direct.\n- **Docker :** démo de rejeu et API de benchmark en lecture seule conteneurisées.")
