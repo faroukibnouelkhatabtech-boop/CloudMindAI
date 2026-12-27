@@ -8,7 +8,7 @@ CloudMind AI combines a reproducible time-series anomaly-detection benchmark wit
 
 ## Highlights
 
-- Three independently trained detectors on 28 SMD machines (84 evaluations).
+- Three independently trained detectors on 28 SMD machines (84 evaluations), plus a deterministic, non-learned baseline (28 additional evaluations).
 - Chronological train/calibration split; no test labels in training or threshold calibration.
 - Streamlit dashboard: resource metrics, anomaly scores, feature contributions, alert history and CSV export.
 - FastAPI live service, separate from the scientific benchmark.
@@ -17,19 +17,30 @@ CloudMind AI combines a reproducible time-series anomaly-detection benchmark wit
 
 ## Results — complete SMD benchmark
 
-Macro averages on 28 machines, from the full run executed on Windows / Python 3.11 / PyTorch CPU. Values are not adjusted unless explicitly stated.
+Macro averages on 28 machines. The three original detectors were evaluated on Windows / Python 3.11 / PyTorch CPU. The v1.3 baseline was independently evaluated on the same SMD files (all 84 SHA-256 fingerprints verified), using the identical chronological split, normalization and P99 calibration. Values are not adjusted unless explicitly stated.
 
 | Model | Precision | Recall | F1 raw | Average precision | F1 point-adjusted | Training time per machine |
 |---|---:|---:|---:|---:|---:|---:|
 | Isolation Forest | 0.2311 | 0.4116 | 0.1951 | 0.3239 | 0.3740 | 0.134 s |
-| Dense AE | 0.2715 | 0.5658 | **0.2118** | 0.4742 | **0.3802** | 1.025 s |
+| Dense AE | 0.2715 | 0.5658 | 0.2118 | 0.4742 | **0.3802** | 1.025 s |
 | LSTM AE | 0.2504 | **0.6052** | 0.2105 | **0.4789** | 0.3352 | 2.507 s |
+| Baseline (mean squared standardized values) | 0.2632 | 0.5796 | **0.2201** | 0.4700 | 0.3464 | Not applicable |
 
-The autoencoders achieved higher average precision than Isolation Forest in this experiment. Raw F1 remains low for all three methods, and performance varies between machines. This is not a claim of statistical superiority or production readiness. Point-adjusted F1 is secondary and may overestimate detection quality.
+The autoencoders achieved higher average precision than Isolation Forest in this experiment. Compared with the simple baseline, their average precision is only slightly higher and their raw F1 is lower: an advantage of deep learning over the simple baseline has not been established. Raw F1 remains low across methods; false-positive rates average 13.4% (IF), 17.5% (Dense AE), 23.4% (LSTM AE) and 20.3% (baseline). The calibration threshold does not necessarily transfer to a shifted test distribution. Point-adjusted F1 is secondary and may overestimate detection quality. These results are not a claim of statistical superiority or production readiness.
 
-![SMD benchmark comparison](public_results/full/figures/model_comparison.png)
+![Comparison of the three originally trained detectors](public_results/full/figures/model_comparison.png)
 
-See [results.csv](public_results/full/results.csv), [summary.csv](public_results/full/summary.csv), [protocol config](public_results/full/config.json) and [data manifest](public_results/full/data_manifest.json).
+The figure above preserves the original three-detector benchmark. The updated dashboard compares all four methods.
+
+See [original results](public_results/full/results.csv), [original summary](public_results/full/summary.csv), [baseline results](public_results/full/baseline/results.csv), [baseline summary](public_results/full/baseline/summary.csv), [protocol config](public_results/full/config.json) and [data manifest](public_results/full/data_manifest.json). The 84 original score traces remain unchanged; the baseline adds 28 metric evaluations, not a fourth trained model. The read-only Docker API exposes the baseline separately at `/v1/benchmark/baseline/results` and `/v1/benchmark/baseline/summary`.
+
+Reproduce the baseline from the original SMD data (folder or ZIP), with the ML requirements installed:
+
+```bash
+python -m cloudmind.baseline --data path/to/ServerMachineDataset
+```
+
+The script checks the raw data fingerprints before evaluating; test labels are used only to compute metrics.
 
 ## Architecture
 
@@ -37,7 +48,7 @@ See [results.csv](public_results/full/results.csv), [summary.csv](public_results
 flowchart TD
     subgraph Research["Scientific evaluation"]
       SMD["Public SMD: 28 machines, 38 dimensions"] --> PRE["Causal windows + normalization"]
-      PRE --> MODELS["Isolation Forest / Dense AE / LSTM AE"]
+      PRE --> MODELS["Isolation Forest / Dense AE / LSTM AE / simple baseline"]
       MODELS --> RESULTS["Recorded scores, metrics, figures"]
     end
     subgraph Live["Local monitoring — user's Windows/Linux host"]
@@ -89,8 +100,8 @@ Create an app from this public GitHub repository: branch `main`, file `dashboard
 
 - `cloudmind/` — data, models, metrics, full benchmark, live monitoring, API and public read-only API
 - `dashboard.py` — Streamlit application
-- `tests/`, `tests_live/` — 10 scientific + 4 live automated tests
-- `public_results/full/` — 84 verified experimental runs and reproducibility metadata
+- `tests/`, `tests_live/` — 13 scientific + 4 live automated tests
+- `public_results/full/` — 84 original detector evaluations, 28 baseline evaluations, scores and reproducibility metadata
 - `reference_results/pilot/` — three-machine pilot fallback
 - `Dockerfile`, `compose.yaml` — two-container demo
 - `requirements_ml.txt`, `requirements_live.txt` — local training and monitoring dependencies
@@ -104,7 +115,7 @@ Create an app from this public GitHub repository: branch `main`, file `dashboard
 - AI-assisted development; actual experimental results were generated by the code on the student's computer. This is an academic prototype, not a production monitoring service.
 
 
-## CloudMind AI v1.2 — Deployments
+## CloudMind AI v1.3 — Deployments
 
 - Windows: real-time monitoring.
 - Docker: SMD replay and benchmark API.
@@ -117,3 +128,7 @@ Cloud launcher: bash START_CLOUD.sh
 
 Keep port 8501 private.
 Codespaces is an on-demand demonstration environment.
+
+### Live calibration correction (v1.3)
+
+The independent live autoencoder now uses empirical minimum scaling factors of 10 CPU percentage points, 3 RAM percentage points, 2 MB/s disk and 1 MB/s network; its threshold has a minimum of 0.5. These values were selected after audit (not tuned on SMD). A Windows test reached 93.5% CPU, detected a CPU anomaly (peak score/threshold 17.70) and returned to normal. Some RAM anomalies persisted after the load; the last 179 samples over approximately three minutes contained no predicted anomaly. This is a limited functional demonstration, not a general performance guarantee. Live metrics and host-specific CSV files are not published. See [LIVE_GUIDE.md](LIVE_GUIDE.md).

@@ -33,12 +33,12 @@ Le script installe les bibliothèques L2 dans l'environnement virtuel de L1, ex�
 
 - Collecteur local `psutil` : vrais relevés du poste qui exécute l'API ; CPU et RAM en %, variations des compteurs cumulés disque et réseau en MB/s (1 MB = 1 000 000 octets). Si l'OS n'expose pas les compteurs d'I/O, leur débit est à zéro.
 - Fréquence ~1 s. Historique de session borné à 1 800 échantillons et 250 alertes en mémoire, exportable. Pas d'historique persistant après un redémarrage.
-- Autoencodeur live séparé : fenêtres de 5 échantillons, 4 métriques nommées. Baseline supposée normale, 70 % apprentissage et 30 % calibration chronologiques. Moyenne et écart-type ajustés sur apprentissage seulement, échelles minimales (CPU 2 points, RAM .25 point, débits .1 MB/s). MSE par fenêtre, perceptron 20→24→6→24→20, AdamW, 25 epochs. Seuil = max(0.05, 98e percentile des erreurs de calibration) ; seuil fixe jusqu'à recalibration. Pas de vérité terrain live en dehors d'une charge volontaire ; ne pas prétendre mesurer un F1 live.
+- Autoencodeur live séparé : fenêtres de 5 échantillons, 4 métriques nommées. Baseline supposée normale, 70 % apprentissage et 30 % calibration chronologiques. Moyenne et écart-type ajustés sur apprentissage seulement, échelles minimales v1.3 (CPU 10 points, RAM 3 points, disque 2 MB/s, réseau 1 MB/s), choisies empiriquement après audit. MSE par fenêtre, perceptron 20→24→6→24→20, AdamW, 25 epochs. Seuil = max(0.5, 98e percentile des erreurs de calibration) ; seuil fixe jusqu'à recalibration. Pas de vérité terrain live en dehors d'une charge volontaire ; ne pas prétendre mesurer un F1 live.
 - Contribution par métrique = part de MSE normalisée sur la fenêtre. C'est une attribution au score, pas une cause prouvée.
 - FastAPI : GET /health, GET /v1/snapshot, GET /v1/alerts, POST /v1/recalibrate et POST /v1/demo/load. Écoute locale 127.0.0.1 ; les actions POST exigent un en-tête X-CloudMind-Action: local. Ne pas exposer cette API de démonstration sur Internet.
 - Streamlit : rafraîchissement toutes les 2 s, métriques/courbes, score, attribution, historique, exports, benchmark et architecture.
-- Benchmark scientifique : lecture des résultats locaux complets seulement après 84 évaluations valides (28×3), sinon affichage du pilote réel L1 et signalement explicite.
-- Rejeu SMD : données de scores effectivement enregistrés lors du pilote ; curseur temporel, choix de machine et modèle, annotations, classement des dimensions anonymisées pour les AE. En cloud, mode `CLOUDMIND_MODE=replay` ; aucune collecte de données personnelles, aucun test de charge.
+- Benchmark scientifique : lecture des 84 évaluations des trois détecteurs (28×3) et de la baseline complémentaire sur 28 machines en v1.3, sinon affichage du pilote réel L1 et signalement explicite.
+- Rejeu SMD : données de scores enregistrés sur les 28 machines pour les trois détecteurs ; pilote de secours ; curseur temporel, choix de machine et modèle, annotations, classement des dimensions anonymisées pour les AE. Sur Streamlit Cloud et Docker, mode `CLOUDMIND_MODE=replay` ; aucune collecte de données personnelles, aucun test de charge. Codespaces permet le monitoring Linux distant avec API sur loopback et port du dashboard privé.
 
 ## Tests
 
@@ -47,3 +47,7 @@ Le code a été testé dans l'environnement Linux de développement : 10 tests L
 ## Prochaines étapes
 
 L3 : architecture Docker Compose, publication GitHub et démo cloud gratuite en mode rejeu (pas de VM Azure). L4 : rapport et slides avec résultats et captures réelles. L5 : préparation orale.
+
+## Validation v1.3 sur Windows (27 décembre 2026)
+
+Après correction empirique des planchers, le test de charge contrôlé de 20 secondes a atteint 93,5 % de CPU. Le ratio score/seuil maximal dans les métriques exportées était de 17,70, avec contribution dominante CPU. Des anomalies mémoire ont encore été observées après la charge. Sur les trois dernières minutes de l'export (179 mesures), aucune anomalie n'a été prédite (ratio maximal 0,79). Cette observation ponctuelle valide le fonctionnement de la démonstration, pas un taux général de faux positifs. Le modèle apprend les écarts à une référence ; une utilisation RAM élevée mais stable peut rester non signalée. Les CSV live contiennent des mesures du poste et ne sont pas publiés.

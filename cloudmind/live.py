@@ -88,8 +88,8 @@ class LiveAutoencoder:
             raise ValueError("Calibration trop courte")
         fit, cal = values[:split], values[split:]
         self.mean = fit.mean(axis=0)
-        # Planchers définis a priori : évitent une division par une variance quasi nulle.
-        self.scale = np.maximum(fit.std(axis=0), np.array([2.0, .25, .1, .1], dtype=np.float32))
+        # v1.3 : planchers empiriques choisis après audit pour limiter la sensibilité au bruit.
+        self.scale = np.maximum(fit.std(axis=0), np.array([10.0, 3.0, 2.0, 1.0], dtype=np.float32))
         f = self._windowed((fit-self.mean)/self.scale, self.width)
         c = self._windowed((cal-self.mean)/self.scale, self.width)
         dims = self.width * 4
@@ -108,7 +108,7 @@ class LiveAutoencoder:
         self.model.eval()
         scores, _ = self._score_windows(c)
         # Le plancher évite un seuil nul avec une baseline parfaitement constante.
-        self.threshold = max(.05, float(np.quantile(scores, self.quantile)))
+        self.threshold = max(.5, float(np.quantile(scores, self.quantile)))
         return self
 
     def _score_windows(self, x):

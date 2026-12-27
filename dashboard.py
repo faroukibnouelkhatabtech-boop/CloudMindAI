@@ -57,7 +57,7 @@ with st.sidebar:
     else:
         mode = st.radio("Source de données", [LIVE_LABEL, "Rejeu SMD"], index=0)
     st.caption("ML/DL · M2 Big Data & Cloud Computing")
-    st.caption("v1.2 · CloudMind AI")
+    st.caption("v1.3 · CloudMind AI")
 
 
 def api_get(path, default=None):
@@ -306,23 +306,54 @@ def benchmark():
         except (requests.RequestException,ValueError,KeyError):
             st.warning("API de benchmark indisponible ; affichage de la copie locale vérifiée.")
     n=int(s.n_machines.min())
-    st.caption(f"{'Évaluation complète' if n==28 else 'Pilote exploratoire'} · {n} machines · {len(r)} évaluations réelles")
+    baseline_dir=ROOT/"public_results"/"full"/"baseline"
+    names=dict(MODELS)
+    colors=dict(PALETTE)
+    baseline=None
+    comparison=s.copy()
+    if n==28:
+        try:
+            br=pd.read_csv(baseline_dir/"results.csv")
+            bs=pd.read_csv(baseline_dir/"summary.csv")
+            if (len(br)==28 and br.machine.nunique()==28 and set(br.machine)==set(r.machine)
+                    and br.model.eq("zero_reconstruction").all() and len(bs)==1
+                    and bs.model.eq("zero_reconstruction").all() and bs.n_machines.eq(28).all()):
+                baseline=br
+                comparison=pd.concat([s,bs],ignore_index=True)
+                names["zero_reconstruction"]="Baseline (sans apprentissage)"
+                colors["zero_reconstruction"]="#f2b66a"
+        except (OSError, ValueError, KeyError):
+            st.warning("Résultats de la baseline indisponibles.")
+    st.caption(f"{'Évaluation complète' if n==28 else 'Pilote exploratoire'} · {n} machines · {len(r)} évaluations des détecteurs"
+               + (" + 28 évaluations de la baseline" if baseline is not None else ""))
     cols=st.columns(3)
     for c, field, label in zip(cols,["f1_mean","average_precision_mean","f1_point_adjusted_mean"],["F1 brut (max)","Average precision (max)","F1 ajusté (max)"]):
-        ix=s[field].idxmax(); c.metric(label,f"{s.loc[ix,field]:.3f}",MODELS[s.loc[ix,"model"]],delta_color="off")
+        ix=comparison[field].idxmax(); c.metric(label,f"{comparison.loc[ix,field]:.3f}",names[comparison.loc[ix,"model"]],delta_color="off")
     with st.container(border=True):
-        st.subheader("Comparaison des détecteurs")
+        st.subheader("Comparaison des méthodes")
         f=go.Figure()
-        for model in MODELS:
-            row=s[s.model==model].iloc[0]
-            f.add_trace(go.Bar(name=MODELS[model],x=["F1 brut","Average precision","F1 ajusté"],y=[row.f1_mean,row.average_precision_mean,row.f1_point_adjusted_mean],marker_color=PALETTE[model],
+        for model in names:
+            row=comparison[comparison.model==model].iloc[0]
+            f.add_trace(go.Bar(name=names[model],x=["F1 brut","Average precision","F1 ajusté"],y=[row.f1_mean,row.average_precision_mean,row.f1_point_adjusted_mean],marker_color=colors[model],
                                error_y=dict(type="data",array=[row.f1_std,row.average_precision_std,row.f1_point_adjusted_std],visible=True)))
         plot_base(f,height=370,ylabel="Moyenne macro"); f.update_yaxes(range=[0,1.05]);f.update_layout(barmode="group")
         st.plotly_chart(f,width="stretch")
+    if baseline is not None:
+        st.info("La baseline utilise la moyenne des carrés des valeurs standardisées, sans modèle appris. "
+                "Les autoencodeurs améliorent l’AP par rapport à Isolation Forest, mais leur avantage sur cette baseline "
+                "n’est pas démontré : le F1 brut de la baseline est supérieur en moyenne.")
+        st.caption("Les barres d’erreur indiquent l’écart-type entre machines. La baseline est évaluée avec le même découpage et le même percentile de calibration.")
     display=r[["machine","model","precision","recall","f1","average_precision","f1_point_adjusted","train_seconds"]].copy()
     display["model"]=display.model.map(MODELS)
     st.dataframe(display,hide_index=True,width="stretch")
     st.download_button("Exporter les résultats scientifiques (CSV)",r.to_csv(index=False).encode(),file_name="cloudmind_benchmark.csv",mime="text/csv")
+    if baseline is not None:
+        with st.expander("Détail de la baseline — 28 machines"):
+            st.dataframe(baseline[["machine","precision","recall","f1","average_precision","roc_auc","false_positive_rate"]],
+                         hide_index=True,width="stretch")
+            st.download_button("Exporter la baseline (CSV)",baseline.to_csv(index=False).encode(),
+                               file_name="cloudmind_baseline.csv",mime="text/csv")
+        st.caption("Le rejeu contient les 84 traces originales des trois détecteurs ; la baseline est une comparaison scientifique supplémentaire.")
     st.caption("F1 brut = métrique principale. F1 ajusté = secondaire, susceptible de surestimer les performances. Seuil calibré sans labels de test.")
 
 
@@ -341,7 +372,7 @@ elif page=="Historique des alertes":
         alert_history()
 elif page=="Benchmark SMD":
     st.title("Évaluation scientifique")
-    st.caption("Isolation Forest · Dense Autoencoder · LSTM Autoencoder")
+    st.caption("Isolation Forest · Dense Autoencoder · LSTM Autoencoder · Baseline sans apprentissage")
     benchmark()
 else:
     st.title("Architecture")
@@ -356,7 +387,7 @@ else:
     with c2:
         with st.container(border=True):
             st.subheader("Benchmark scientifique")
-            st.markdown("**SMD (28 machines, 38 variables)** → fenêtre de 30 pas → 3 détecteurs → évaluation indépendante → résultats CSV")
+            st.markdown("**SMD (28 machines, 38 variables)** → fenêtre de 30 pas → 3 détecteurs + baseline simple → évaluation indépendante → résultats CSV")
             st.markdown("Les données de test ne participent pas à l’entraînement ni à la calibration du seuil.")
             st.caption("Les variables SMD sont anonymisées. Un score de contribution n’est pas une cause.")
     st.subheader("Modes d’exploitation")

@@ -54,6 +54,6 @@ Capturer la sortie de `docker compose ps` et le dashboard Docker. Pour arrêter 
 docker compose down
 ```
 
-**Limite à présenter au jury :** la surveillance live réelle tourne sur Windows. Docker et le cloud hébergent la démo SMD et le service de consultation des résultats, pas le collecteur Windows. Cette séparation protège les données personnelles et rend la démo publique reproductible.
+**Limite à présenter au jury :** la surveillance live réelle tourne sur Windows ou dans l'environnement Linux distant de Codespaces. Docker et Streamlit Cloud hébergent la démo SMD et le service de consultation des résultats, pas le collecteur Windows. Cette séparation protège les données personnelles et rend la démo publique reproductible.
 
 Ne pas publier le dossier privé CloudMindAI_L1 entier. Utiliser uniquement le nouveau dossier public vérifié.

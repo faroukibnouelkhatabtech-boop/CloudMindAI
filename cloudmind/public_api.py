@@ -39,3 +39,13 @@ def summary():
 @app.get("/v1/benchmark/results")
 def results():
     return {"data":csv_rows("results.csv")}
+
+
+@app.get("/v1/benchmark/baseline/summary")
+def baseline_summary():
+    return {"data": csv_rows("baseline/summary.csv")}
+
+
+@app.get("/v1/benchmark/baseline/results")
+def baseline_results():
+    return {"data": csv_rows("baseline/results.csv")}

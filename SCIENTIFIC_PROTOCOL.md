@@ -94,3 +94,11 @@ python -m cloudmind.export_results --mode full
 ```
 
 En environnement Windows, le script PowerShell automatise ces étapes. Ne pas publier les données brutes, checkpoints ou identifiants de compte dans le dépôt GitHub sans vérifier leur pertinence et les conditions de redistribution.
+
+## Complément v1.3 : baseline déterministe
+
+Pour apprécier l'apport des architectures apprenantes, un quatrième **mode de comparaison sans entraînement de détecteur** calcule la moyenne des carrés des valeurs standardisées sur les 30 pas et les 38 dimensions de chaque fenêtre (reconstruction nulle). Le scaler est ajusté sur les 80 % initiaux du train officiel ; le seuil est le percentile 99 des scores sur les 20 % restants. Le test officiel est traité de la même manière que les trois modèles ; ses labels n'interviennent que dans l'évaluation. Les 84 empreintes des données sont vérifiées contre le manifeste original.
+
+Les résultats et les moyennes sont dans `public_results/full/baseline/`, séparés des 84 évaluations initiales. La reproduction se fait avec `python -m cloudmind.baseline --data chemin/ServerMachineDataset` (ou un ZIP de ces données). Aucun réentraînement des trois détecteurs n'est requis.
+
+Macro-moyennes de la baseline : AP 0,4700 ; F1 brut 0,2201 ; ROC-AUC 0,8631 ; FPR 0,2034. Sur ce protocole, l'apport du Deep Learning par rapport à cette baseline n'est pas démontré : les autoencodeurs ont une AP légèrement supérieure, mais un F1 brut inférieur. La dérive entre calibration et test, la seule graine et l'absence d'optimisation des hyperparamètres limitent la généralisation. La contribution par erreur de reconstruction n'établit pas de causalité.
